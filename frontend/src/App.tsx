@@ -1,7 +1,25 @@
 import React, { useState } from 'react';
 import './App.css';
+import {
+  AIResponse,
+  AnalysisResult,
+  ApiErrorResponse,
+  CodeQuery,
+  DebugResponse,
+  OperationId,
+  SupportedLanguage,
+  TestGeneration,
+  TestGenerationResponse,
+} from './types';
 
-const SAMPLE_SNIPPETS = {
+interface OperationOption {
+  id: OperationId;
+  label: string;
+  description: string;
+  endpoint: string;
+}
+
+const SAMPLE_SNIPPETS: Record<SupportedLanguage, string> = {
   python: `def fetch_user_scores(users=[]):
     """Calculate average score for each user."""
     results = {}
@@ -34,7 +52,7 @@ export function getPendingTasks(tasks: Task[]): Task[] {
 }`,
 };
 
-const OPERATIONS = [
+const OPERATIONS: OperationOption[] = [
   {
     id: 'explain',
     label: 'Explain Code',
@@ -55,23 +73,32 @@ const OPERATIONS = [
   },
 ];
 
+function extractErrorMessage(data: ApiErrorResponse, status: number): string {
+  if (typeof data.detail === 'string') {
+    return data.detail;
+  }
+  if (Array.isArray(data.detail)) {
+    return data.detail.map((d) => d.msg).join('; ');
+  }
+  return `Request failed with status ${status}`;
+}
+
 function App() {
-  const [code, setCode] = useState(SAMPLE_SNIPPETS.python);
-  const [language, setLanguage] = useState('python');
-  const [operation, setOperation] = useState('explain');
-  const [context, setContext] = useState('');
-  const [response, setResponse] = useState(null);
-  const [resultType, setResultType] = useState(null);
-  const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [code, setCode] = useState<string>(SAMPLE_SNIPPETS.python);
+  const [language, setLanguage] = useState<SupportedLanguage>('python');
+  const [operation, setOperation] = useState<OperationId>('explain');
+  const [context, setContext] = useState<string>('');
+  const [result, setResult] = useState<AnalysisResult | null>(null);
+  const [error, setError] = useState<string>('');
+  const [loading, setLoading] = useState<boolean>(false);
+  const [copied, setCopied] = useState<boolean>(false);
 
   const selectedOp = OPERATIONS.find((op) => op.id === operation) || OPERATIONS[0];
 
-  const handleLanguageChange = (e) => {
-    const nextLang = e.target.value;
+  const handleLanguageChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const nextLang = e.target.value as SupportedLanguage;
     setLanguage(nextLang);
-    setResponse(null);
+    setResult(null);
     setError('');
   };
 
@@ -88,10 +115,10 @@ function App() {
 
     setLoading(true);
     setError('');
-    setResponse(null);
+    setResult(null);
     setCopied(false);
 
-    const payload =
+    const payload: CodeQuery | TestGeneration =
       operation === 'generate-tests'
         ? {
             code,
@@ -112,39 +139,41 @@ function App() {
         body: JSON.stringify(payload),
       });
 
-      const data = await res.json().catch(() => ({}));
+      const rawData: unknown = await res.json().catch(() => ({}));
 
       if (!res.ok) {
-        const detail =
-          typeof data.detail === 'string'
-            ? data.detail
-            : Array.isArray(data.detail)
-              ? data.detail.map((d) => d.msg).join('; ')
-              : `Request failed with status ${res.status}`;
-        throw new Error(detail);
+        const errData =
+          rawData && typeof rawData === 'object' ? (rawData as ApiErrorResponse) : {};
+        throw new Error(extractErrorMessage(errData, res.status));
       }
 
-      setResultType(operation);
-      setResponse(data);
+      if (operation === 'explain') {
+        setResult({ type: 'explain', data: rawData as AIResponse });
+      } else if (operation === 'generate-tests') {
+        setResult({ type: 'generate-tests', data: rawData as TestGenerationResponse });
+      } else {
+        setResult({ type: 'debug', data: rawData as DebugResponse });
+      }
     } catch (err) {
-      setError(
-        err.message ||
-          'Unable to reach the DevFabric API. Make sure the backend server is running.'
-      );
+      const message =
+        err instanceof Error && err.message
+          ? err.message
+          : 'Unable to reach the DevFabric API. Make sure the backend server is running.';
+      setError(message);
     } finally {
       setLoading(false);
     }
   };
 
-  const getCopyText = () => {
-    if (!response) return '';
-    if (resultType === 'explain') {
-      return response.analysis || '';
+  const getCopyText = (): string => {
+    if (!result) return '';
+    if (result.type === 'explain') {
+      return result.data.analysis || '';
     }
-    if (resultType === 'generate-tests') {
-      return (response.tests || []).join('\n\n');
+    if (result.type === 'generate-tests') {
+      return (result.data.tests || []).join('\n\n');
     }
-    return (response.issues || []).join('\n');
+    return (result.data.issues || []).join('\n');
   };
 
   const handleCopy = async () => {
@@ -160,8 +189,8 @@ function App() {
   };
 
   const providerLabel =
-    response?.metadata?.provider === 'openai-compatible'
-      ? `LLM: ${response.metadata.model || 'OpenAI-compatible'}`
+    result?.data.metadata?.provider === 'openai-compatible'
+      ? `LLM: ${result.data.metadata.model || 'OpenAI-compatible'}`
       : 'Local Static Analyzer';
 
   return (
@@ -254,7 +283,7 @@ function App() {
           </div>
         )}
 
-        {response && (
+        {result && (
           <section className="card response" aria-live="polite">
             <div className="card-header">
               <div className="response-title">
@@ -266,14 +295,14 @@ function App() {
               </button>
             </div>
 
-            {resultType === 'explain' && (
+            {result.type === 'explain' && (
               <>
-                <pre className="output-block">{response.analysis}</pre>
-                {Array.isArray(response.suggestions) && response.suggestions.length > 0 && (
+                <pre className="output-block">{result.data.analysis}</pre>
+                {Array.isArray(result.data.suggestions) && result.data.suggestions.length > 0 && (
                   <div className="suggestions">
                     <h3>Code Quality Suggestions</h3>
                     <ul>
-                      {response.suggestions.map((suggestion, index) => (
+                      {result.data.suggestions.map((suggestion, index) => (
                         <li key={index}>{suggestion}</li>
                       ))}
                     </ul>
@@ -282,13 +311,13 @@ function App() {
               </>
             )}
 
-            {resultType === 'generate-tests' && (
+            {result.type === 'generate-tests' && (
               <>
                 <p className="result-meta">
-                  Generated <strong>{response.count}</strong> {response.framework} test block(s)
-                  for {response.language}.
+                  Generated <strong>{result.data.count}</strong> {result.data.framework} test
+                  block(s) for {result.data.language}.
                 </p>
-                {(response.tests || []).map((testCode, index) => (
+                {(result.data.tests || []).map((testCode, index) => (
                   <pre className="output-block" key={index}>
                     {testCode}
                   </pre>
@@ -296,15 +325,15 @@ function App() {
               </>
             )}
 
-            {resultType === 'debug' && (
+            {result.type === 'debug' && (
               <>
-                {response.count === 0 ? (
+                {result.data.count === 0 ? (
                   <div className="alert-success">
                     No obvious static bugs or anti-patterns detected.
                   </div>
                 ) : (
                   <div className="issue-list">
-                    {(response.details || []).map((item, index) => (
+                    {(result.data.details || []).map((item, index) => (
                       <div className={`issue-item severity-${item.severity}`} key={index}>
                         <div className="issue-meta">
                           <span className="severity-pill">{item.severity.toUpperCase()}</span>

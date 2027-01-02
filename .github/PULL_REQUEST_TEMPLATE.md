@@ -4,7 +4,7 @@ Describe what changed and why.
 
 ## Related issue
 
-Link an issue, or write "None".
+Link an issue, ex: closes #1 or resolves #1.
 
 ## Verification
 

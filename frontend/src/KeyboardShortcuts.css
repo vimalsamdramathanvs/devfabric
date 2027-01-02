@@ -1,0 +1,80 @@
+.shortcut-badge {
+  display: inline-block;
+  padding: 1px 6px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  font: 600 0.75rem/1.5 ui-monospace, Consolas, monospace;
+  white-space: nowrap;
+}
+
+.shortcut-help-button {
+  margin-top: 14px;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.shortcut-tooltip {
+  position: relative;
+  display: inline-flex;
+}
+
+.shortcut-tooltip-text {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  right: 0;
+  z-index: 2;
+  visibility: hidden;
+  opacity: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-alt);
+  color: var(--text);
+  font-size: 0.8rem;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.shortcut-tooltip:hover .shortcut-tooltip-text,
+.shortcut-tooltip:focus-within .shortcut-tooltip-text {
+  visibility: visible;
+  opacity: 1;
+}
+
+.btn-primary .shortcut-badge {
+  margin-left: 6px;
+}
+
+.shortcut-dialog {
+  width: min(420px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  overflow: auto;
+  margin: auto;
+  padding: 22px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.shortcut-dialog::backdrop { background: rgba(0, 0, 0, 0.65); }
+.shortcut-dialog dl { margin: 16px 0; }
+.shortcut-dialog dl > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.shortcut-help-button:focus-visible,
+.shortcut-dialog button:focus-visible,
+.shortcut-tooltip button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}

@@ -1,0 +1,77 @@
+.try-cta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: clamp(22px, 4vw, 36px);
+  border: 1px solid #355b83;
+  border-radius: 14px;
+  background: linear-gradient(120deg, #172c45, #172335 65%, #192a3a);
+}
+
+.try-cta-eyebrow {
+  color: #9acbff;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.try-cta h2 {
+  margin: 4px 0 8px;
+  color: #f0f6fc;
+  font-size: clamp(1.5rem, 3vw, 2rem);
+  line-height: 1.2;
+}
+
+.try-cta-description {
+  max-width: 560px;
+  color: #c6d7e9;
+}
+
+.try-cta-trust {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+  list-style: none;
+}
+
+.try-cta-trust li {
+  padding: 3px 10px;
+  border: 1px solid #527296;
+  border-radius: 999px;
+  color: #d4e7fa;
+  font-size: 0.8rem;
+}
+
+.try-cta-button {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 20px;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  background: #9acbff;
+  color: #10243a;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.try-cta-button:hover {
+  background: #c0dfff;
+}
+
+.try-cta-button:focus-visible,
+#operations:focus-visible {
+  outline: 3px solid #9acbff;
+  outline-offset: 4px;
+}
+
+@media (max-width: 600px) {
+  .try-cta {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

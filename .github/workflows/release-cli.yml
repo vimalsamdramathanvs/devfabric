@@ -1,0 +1,189 @@
+name: Release Rust CLI
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    name: Validate CLI Version
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Extract and validate version from devfabric-cli/Cargo.toml
+        id: version
+        shell: python3 {0}
+        run: |
+          import os
+          import re
+          import sys
+          import tomllib
+
+          with open("devfabric-cli/Cargo.toml", "rb") as f:
+              cargo = tomllib.load(f)
+
+          version = cargo["package"]["version"]
+          if not re.fullmatch(r"\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?", version):
+              sys.exit(f"Invalid package version in devfabric-cli/Cargo.toml: {version}")
+
+          expected_tag = f"v{version}"
+          ref = os.environ.get("GITHUB_REF", "")
+          if ref.startswith("refs/tags/"):
+              tag = ref.removeprefix("refs/tags/")
+              if tag != expected_tag:
+                  sys.exit(
+                      f"Tag '{tag}' does not match devfabric-cli/Cargo.toml version '{version}' "
+                      f"(expected '{expected_tag}')."
+                  )
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"version={version}\n")
+              out.write(f"tag={expected_tag}\n")
+
+  build:
+    name: Build (${{ matrix.target }})
+    needs: prepare
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-gnu
+            os: ubuntu-latest
+            archive_ext: tar.gz
+            binary_name: devfabric-cli
+            run_tests: true
+          - target: aarch64-unknown-linux-gnu
+            os: ubuntu-latest
+            archive_ext: tar.gz
+            binary_name: devfabric-cli
+            linker: aarch64-linux-gnu-gcc
+            apt_package: gcc-aarch64-linux-gnu
+            run_tests: false
+          - target: x86_64-apple-darwin
+            os: macos-latest
+            archive_ext: tar.gz
+            binary_name: devfabric-cli
+            run_tests: false
+          - target: aarch64-apple-darwin
+            os: macos-latest
+            archive_ext: tar.gz
+            binary_name: devfabric-cli
+            run_tests: true
+          - target: x86_64-pc-windows-msvc
+            os: windows-latest
+            archive_ext: zip
+            binary_name: devfabric-cli.exe
+            run_tests: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Install Linux cross-compilation linker
+        if: matrix.apt_package != ''
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ${{ matrix.apt_package }}
+
+      - name: Run unit tests on native target
+        if: matrix.run_tests
+        run: cargo test --manifest-path devfabric-cli/Cargo.toml --target ${{ matrix.target }}
+
+      - name: Build release binary
+        env:
+          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: ${{ matrix.linker }}
+        run: cargo build --release --manifest-path devfabric-cli/Cargo.toml --target ${{ matrix.target }}
+
+      - name: Package Unix archive
+        if: matrix.archive_ext == 'tar.gz'
+        shell: bash
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+          TARGET: ${{ matrix.target }}
+          BINARY_NAME: ${{ matrix.binary_name }}
+        run: |
+          set -euo pipefail
+          STAGE_NAME="devfabric-cli-v${VERSION}-${TARGET}"
+          ARCHIVE_NAME="${STAGE_NAME}.tar.gz"
+          mkdir -p "dist/${STAGE_NAME}" artifacts
+          cp "devfabric-cli/target/${TARGET}/release/${BINARY_NAME}" "dist/${STAGE_NAME}/"
+          cp LICENSE README.md "dist/${STAGE_NAME}/"
+          tar -C dist -czf "artifacts/${ARCHIVE_NAME}" "${STAGE_NAME}"
+
+      - name: Package Windows archive
+        if: matrix.archive_ext == 'zip'
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+          TARGET: ${{ matrix.target }}
+          BINARY_NAME: ${{ matrix.binary_name }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $stageName = "devfabric-cli-v$env:VERSION-$env:TARGET"
+          $archiveName = "$stageName.zip"
+          New-Item -ItemType Directory -Force -Path "dist/$stageName", "artifacts" | Out-Null
+          Copy-Item "devfabric-cli/target/$env:TARGET/release/$env:BINARY_NAME" "dist/$stageName/"
+          Copy-Item "LICENSE", "README.md" "dist/$stageName/"
+          Compress-Archive -Path "dist/$stageName" -DestinationPath "artifacts/$archiveName"
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: devfabric-cli-${{ matrix.target }}
+          path: artifacts/*
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release
+    needs: [prepare, build]
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download release archives
+        uses: actions/download-artifact@v4
+        with:
+          pattern: devfabric-cli-*
+          path: release-assets
+          merge-multiple: true
+
+      - name: Generate SHA-256 checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd release-assets
+          sha256sum devfabric-cli-v* > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Create or update GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" release-assets/* --clobber
+          else
+            gh release create "$TAG" release-assets/* \
+              --title "DevFabric CLI ${TAG}" \
+              --generate-notes
+          fi

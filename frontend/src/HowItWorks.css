@@ -1,0 +1,105 @@
+.how-it-works h2 {
+  margin-bottom: 20px;
+  font-size: 1.35rem;
+  letter-spacing: -0.02em;
+}
+
+.how-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+  list-style: decimal;
+}
+
+.how-step::marker {
+  color: transparent;
+  font-size: 0;
+}
+
+.how-step {
+  position: relative;
+  min-width: 0;
+}
+
+.how-step:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 26px;
+  left: 56px;
+  width: calc(100% + 24px - 56px);
+  border-top: 1px dashed var(--border);
+}
+
+.how-illustration {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  color: var(--accent);
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+
+.how-illustration svg {
+  width: 27px;
+  height: 27px;
+}
+
+.how-number {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  display: grid;
+  place-items: center;
+  width: 21px;
+  height: 21px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.how-copy {
+  margin-top: 14px;
+}
+
+.how-copy h3 {
+  font-size: 1rem;
+}
+
+.how-copy p {
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+@media (max-width: 720px) {
+  .how-steps {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+
+  .how-step {
+    display: grid;
+    grid-template-columns: 52px minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .how-step:not(:last-child)::after {
+    top: 56px;
+    left: 26px;
+    width: 0;
+    height: calc(100% + 18px - 56px);
+    border-top: 0;
+    border-left: 1px dashed var(--border);
+  }
+
+  .how-copy {
+    margin-top: 0;
+  }
+}

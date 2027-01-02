@@ -19,7 +19,7 @@ interface OperationOption {
   endpoint: string;
 }
 
-const SAMPLE_SNIPPETS: Record<SupportedLanguage, string> = {
+const SAMPLE_SNIPPETS: Record<string, string> = {
   python: `def fetch_user_scores(users=[]):
     """Calculate average score for each user."""
     results = {}

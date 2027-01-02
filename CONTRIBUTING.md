@@ -72,6 +72,7 @@ Open `http://localhost:3000`. The frontend development server proxies API reques
 
 - Keep your work focused on the assigned issue and follow the existing project structure and style.
 - For API behavior changes, add or update tests in `backend/tests/`.
+- For adding or composing local static analyzer rules, see [docs/analyzer-rules.md](docs/analyzer-rules.md).
 - For setup, environment variable, or endpoint changes, update the relevant documentation.
 - Do not commit secrets, `.env` files, or generated build artifacts.
 - Check the changes relevant to your work before opening a pull request. The project's CI checks are:

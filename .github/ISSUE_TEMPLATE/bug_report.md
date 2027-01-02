@@ -1,8 +1,8 @@
 ---
 name: Bug Report
 about: Report a bug in DevFabric
-title: '[BUG] '
-labels: bug
+title: '[SWoC27] [BUG] '
+labels: SWoC27, bug
 assignees: ''
 ---
 
